@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>純前端 TOTP 2FA 驗證</title>
+  <!-- 引入純前端支援瀏覽器的 otpauth 套件 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/otpauth/9.2.2/otpauth.umd.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 400px; margin: 60px auto; padding: 20px; }
+    input { font-size: 1.2rem; padding: 10px; width: 100%; box-sizing: border-box; letter-spacing: 4px; text-align: center; }
+    button { margin-top: 12px; width: 100%; padding: 10px; font-size: 1rem; cursor: pointer; background: #2563eb; color: white; border: none; border-radius: 6px; }
+    button:hover { background: #1d4ed8; }
+    #status { margin-top: 16px; font-weight: bold; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <h2>輸入 Google Authenticator 驗證碼</h2>
+  <input type="text" id="otp-input" maxlength="6" placeholder="000000" inputmode="numeric" autocomplete="one-time-code">
+  <button onclick="verifyCode()">驗證</button>
+  <div id="status"></div>
+
+  <script>
+    // 👇 在這裡貼上剛剛 Python 產生的 Base32 Secret
+    const MY_SECRET = "PGSXOB6J6DWYYNM7SMZ244IK5QMJLN7S"; 
+
+    // 初始化 TOTP 物件（與 Google Authenticator 預設參數完全一致）
+    const totp = new OTPAuth.TOTP({
+      issuer: "MyStaticWeb",
+      label: "admin@local",
+      algorithm: "SHA1",
+      digits: 6,
+      period: 30,
+      secret: OTPAuth.Secret.fromBase32(MY_SECRET)
+    });
+
+    function verifyCode() {
+      const userInput = document.getElementById("otp-input").value.trim();
+      const statusEl = document.getElementById("status");
+
+      if (userInput.length !== 6) {
+        statusEl.style.color = "#d97706";
+        statusEl.innerText = "請輸入完整的 6 位數驗證碼";
+        return;
+      }
+
+      // validate() 會回傳時間差區間（0 代表完全吻合，-1 或 1 代表前後 30 秒誤差，null 代表驗證失敗）
+      // window: 1 允許前後 30 秒的時間誤差
+      const delta = totp.validate({ token: userInput, window: 1 });
+
+      if (delta !== null) {
+        statusEl.style.color = "#16a34a";
+        statusEl.innerText = "✅ 驗證通過！";
+      } else {
+        statusEl.style.color = "#dc2626";
+        statusEl.innerText = "❌ 驗證碼錯誤或已過期";
+      }
+    }
+
+    // 支援按下 Enter 鍵直接驗證
+    document.getElementById("otp-input").addEventListener("keypress", function(e) {
+      if (e.key === "Enter") verifyCode();
+    });
+  </script>
+
+</body>
+</html>
